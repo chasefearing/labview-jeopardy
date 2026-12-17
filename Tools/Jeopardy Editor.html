@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeopardy Editor</title>
+<!--
+  Companion editor for the LabVIEW Jeopardy game (LVUGJeopardy).
+  Open in Microsoft Edge or Chrome, then "Open game folder..." and pick the folder that holds game.json.
+
+  What the game expects (from IO\Load Game File.vi and IO\Validate Game Config.vi, 2026-12-16):
+  - Unflatten From JSON, strict validation OFF: unknown keys are ignored, a null value takes the
+    default, a MISSING key is error -375006. So every key is always written.
+  - 1 to 8 players, at least 1 round, exactly 6 categories x 5 clues, no Daily Double in rows 1-2.
+  Editor rules:
+  - Values are fixed by row (round 1: 200-1000, round 2: 400-2000).
+  - Daily Doubles belong to the LabVIEW side: the editor never shows or changes them. A flag stays
+    on its board square when clues or categories are moved.
+  - Images (for a future game version): files are copied into media\ beside game.json and a clue
+    holds the bare file name in "Image". Once any clue has an image (or the file already has an
+    Image key), every clue and the Final get an "Image" key ("" when none).
+  - Text stays ASCII: typographic quotes and dashes are converted as you type, anything else is
+    flagged and written as a \uXXXX escape.
+  - Live: with a folder open, game.json is checked every second. A change on disk (e.g. Claude
+    writing proposals) is merged three ways (last disk version / your edits / new disk version):
+    fields only the disk changed are taken and highlighted for review (Accept / Revert), fields
+    only you changed are kept, and fields both changed keep yours and are listed as clashes.
+    Loading a disk change is one undo step.
+-->
+<style>
+:root{--navy:#0a1172;--navy2:#131c8c;--navy3:#1d28a8;--gold:#ffcc00;--bg:#eceef6;--ink:#1b1e33;--muted:#5d6280;--line:#d5d8ea;--err:#c62828;--warn:#a85d00}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px}
+button:hover:not(:disabled){border-color:#9aa0d0}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--gold);border-color:var(--gold);color:#000;font-weight:600}
+button.big{font-size:16px;padding:10px 20px}
+:focus-visible{outline:2px solid var(--navy3);outline-offset:2px}
+
+header#top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:8px 14px;flex-wrap:wrap}
+.brand{color:var(--gold);font-weight:700;font-size:18px;white-space:nowrap}
+.file{color:#aeb3e8;font-size:12.5px;white-space:nowrap}
+nav#tabs{display:flex;gap:4px;margin-left:8px;flex-wrap:wrap}
+.tab{background:transparent;border:1px solid transparent;color:#d6d9fb;font-weight:600;padding:5px 12px}
+.tab:hover:not(:disabled){border-color:#3a43a8}
+.tab.on{background:var(--gold);color:#000;border-color:var(--gold)}
+.badge{display:inline-block;margin-left:6px;font-size:11px;line-height:16px;min-width:16px;text-align:center;border-radius:8px;padding:0 5px;background:#ffb74d;color:#000}
+.badge.error{background:#ff5252;color:#fff}
+.spacer{flex:1}
+.status{font-size:13px;color:#aeb3e8;white-space:nowrap}
+.status.dirty{color:var(--gold);font-weight:600}
+header#top button:not(.tab){background:transparent;color:#fff;border-color:#3a43a8}
+header#top button.primary{background:var(--gold);color:#000;border-color:var(--gold)}
+
+main#app{flex:1;min-height:0;display:flex}
+.content{flex:1;min-width:0;overflow:auto;padding:16px}
+.side{width:410px;flex:none;border-left:1px solid var(--line);background:#fff;overflow:auto}
+.panel{padding:16px;border-bottom:1px solid var(--line)}
+.panel h2{margin:0;font-size:17px}
+.sub{color:var(--muted);font-size:12.5px;margin:2px 0 4px}
+h3{margin:0 0 8px;font-size:14px}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.row.center{justify-content:center}
+
+/* board */
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;background:#000;padding:5px;border-radius:8px;max-width:1500px}
+.head{background:var(--navy);position:relative;min-height:74px;display:flex}
+.headin{flex:1;width:100%;background:transparent;border:0;resize:none;color:var(--gold);font:700 16px/1.2 "Segoe UI",system-ui,sans-serif;text-align:center;padding:14px 10px 8px;overflow:hidden}
+.headin::placeholder{color:#6f77c9;font-weight:400}
+.headin:focus{outline:2px solid var(--gold);outline-offset:-2px}
+.grip{position:absolute;left:2px;top:1px;color:#7f86d6;cursor:grab;font-size:13px;letter-spacing:-3px;user-select:none;padding:2px 6px 2px 2px}
+.grip:hover{color:var(--gold)}
+.tile{background:var(--navy2);color:#fff;min-height:106px;padding:8px 9px 7px;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:3px}
+.tile:hover{background:var(--navy3)}
+.tile:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.tile.sel{box-shadow:inset 0 0 0 3px var(--gold)}
+.tile .val{color:var(--gold);font-weight:700;font-size:13px}
+.tile .clue{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile .clue.none{color:#8d93d6;font-style:italic}
+.tile .ans{font-size:12px;color:#ffe27a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .flag{position:absolute;top:9px;right:8px;width:9px;height:9px;border-radius:50%}
+.flag.error{background:#ff5252}.flag.warn{background:#ffb74d}
+.tile .imgchip{position:absolute;top:6px;right:22px;font-size:10px;font-weight:700;background:#2e7d32;color:#fff;border-radius:3px;padding:0 4px}
+.tile.dragging{opacity:.4}
+.dropok{box-shadow:inset 0 0 0 3px #4fc3f7 !important}
+.board-hint{max-width:1500px}
+
+/* fields */
+label.f{display:block;font-weight:600;font-size:12.5px;margin:14px 0 4px;color:var(--muted)}
+.count{float:right;font-weight:400}
+.in{width:100%;font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:#fff}
+textarea.in{resize:vertical}
+.in:focus{outline:2px solid var(--navy3);outline-offset:-1px;border-color:transparent}
+label.check{display:flex;gap:8px;align-items:center;margin-top:14px}
+
+/* media */
+.mediabox{border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;color:var(--muted)}
+.mediabox.off{border-style:solid;background:#f6f7fb}
+.mediabox img{max-width:100%;max-height:170px;display:block;margin:0 auto 8px;border-radius:4px;background:#222}
+.mname{font-weight:600;color:var(--ink);word-break:break-all}
+.bad{color:var(--err);font-weight:600}
+
+/* checks */
+.ok{color:#2e7d32;font-weight:600;margin:0}
+ul.probs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.prob{width:100%;text-align:left;border-left:4px solid;font-size:13px;padding:7px 10px}
+.prob.error{border-left-color:var(--err)}.prob.warn{border-left-color:#ffb74d}
+.prob .lvl{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.prob.error .lvl{color:var(--err)}.prob.warn .lvl{color:var(--warn)}
+.notes{background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px 10px;font-size:12.5px;margin-bottom:10px}
+.notes ul{margin:4px 0 0;padding-left:18px}
+.warnbox{background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:8px 10px;font-size:13px}
+
+/* cards: final, settings, start */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;max-width:1150px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px}
+.card h2{margin:0 0 4px;font-size:18px}
+.final{max-width:880px}
+details.card summary{cursor:pointer;font-size:18px;font-weight:700}
+.prow{display:flex;gap:8px;align-items:center;margin-top:8px}
+.pnum{width:20px;text-align:right;color:var(--muted);font-weight:600}
+.prow button{padding:5px 10px}
+.empty{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+.empty .card{max-width:560px;text-align:center;padding:32px}
+.empty h1{color:var(--navy);margin:0 0 8px}
+.linkish{color:var(--navy3);text-decoration:underline;cursor:pointer;background:none;border:0;padding:0;font-size:13px}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1b1e33;color:#fff;padding:10px 16px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:80vw;z-index:60;font-size:13.5px}
+#toast.error{background:var(--err)}
+#toast[hidden]{display:none}
+
+/* preview: proportions of Main.vi's board area (1430 x 810 px at 1920 x 1080) */
+#preview{position:fixed;inset:0;background:rgba(4,7,38,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:50}
+#preview[hidden]{display:none}
+.pv-stage{width:min(94vw,calc(84vh * 1430 / 810));aspect-ratio:1430/810;container-type:inline-size;display:grid;grid-template-rows:5.6% 12.3% 1fr 11.7%;row-gap:1.2%;background:#f8f8f8;padding:0}
+.pv-stage>div{background:var(--navy);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;overflow:hidden}
+#pv-bar,#pv-cat{color:var(--gold);font-size:1.96cqw}
+#pv-clue{flex-direction:column;justify-content:flex-start;color:#fff;font-size:4.2cqw;line-height:1.18;padding:1.2cqw 3cqw}
+#pv-clue img{max-height:55%;max-width:90%;object-fit:contain;margin-bottom:1cqw}
+#pv-ans{color:#fff;font-size:2.4cqw}
+.pv-help{color:#c9cdf5;margin-top:12px;font-size:13px;display:flex;gap:18px}
+#pv-fit{color:#ff8a80;font-weight:600}
+
+/* live reload: changes that came from disk */
+.live{font-size:11px;font-weight:700;color:#4dd0e1;border:1px solid #4dd0e1;border-radius:9px;padding:0 8px;white-space:nowrap}
+.live[hidden]{display:none}
+.tile.fresh,.head.fresh{box-shadow:inset 0 0 0 3px #26c6da}
+.tile.sel.fresh{box-shadow:inset 0 0 0 3px var(--gold),inset 0 0 0 6px #26c6da}
+.tile .newchip{position:absolute;bottom:6px;right:7px;font-size:10px;font-weight:700;background:#26c6da;color:#002;border-radius:3px;padding:0 4px}
+.badge.fresh{background:#26c6da;color:#002}
+.banner{background:#e0f7fa;border:1px solid #80deea;border-radius:8px;padding:10px 14px;margin-bottom:12px;max-width:1500px;font-size:13.5px}
+.banner ul{margin:6px 0 0;padding-left:20px}
+.banner.conf{background:#fff3e0;border-color:#ffcc80}
+.banner.bad{background:#ffebee;border-color:#ef9a9a}
+.freshbox{background:#e0f7fa;border:1px solid #80deea;border-radius:8px;padding:10px 12px;margin:10px 0 4px;font-size:13px}
+.freshbox ul{margin:6px 0 0;padding:0;list-style:none}
+.freshbox li{margin:5px 0}
+.freshbox .was{color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--navy3);text-decoration:underline;padding:0 4px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header id="top">
+  <span class="brand">Jeopardy Editor</span>
+  <span class="file" id="file"></span>
+  <nav id="tabs" aria-label="Rounds"></nav>
+  <span class="spacer"></span>
+  <span id="live" class="live" title="game.json is watched: a change on disk is loaded within a second and highlighted" hidden>● LIVE</span>
+  <span id="status" class="status" aria-live="polite"></span>
+  <button id="b-undo" data-act="undo" title="Undo (Ctrl+Z)">Undo</button>
+  <button id="b-redo" data-act="redo" title="Redo (Ctrl+Y)">Redo</button>
+  <button id="b-preview" data-act="preview" title="Show the selected clue the way the game screen does">Preview</button>
+  <button id="b-open" data-act="open">Open…</button>
+  <button id="b-save" class="primary" data-act="save" title="Save (Ctrl+S)">Save</button>
+</header>
+<main id="app"></main>
+<input type="file" id="jsonPicker" accept=".json,application/json" hidden>
+<input type="file" id="imagePicker" accept=".png,.jpg,.jpeg,.bmp" hidden>
+<div id="toast" role="status" hidden></div>
+<div id="preview" hidden>
+  <div class="pv-stage"><div id="pv-bar"></div><div id="pv-cat"></div><div id="pv-clue"></div><div id="pv-ans"></div></div>
+  <div class="pv-help"><span id="pv-pos"></span><span>← → step through clues · A shows the answer · Esc closes</span><span>Approximate: the real layout is Main.vi's</span><span id="pv-fit"></span></div>
+</div>
+
+<script>
+'use strict';
+const COLS = 6, ROWS = 5, MIN_PLAYERS = 1, MAX_PLAYERS = 8, HEAD_MAX = 30;
+const GAME_FILE = 'game.json', MEDIA_DIR = 'media';
+const IMAGE_TYPES = ['png', 'jpg', 'jpeg', 'bmp'];
+const BIG_IMAGE = 2 * 1024 * 1024;
+const PINNED = ['Value', 'Daily Double'];       // these stay on the board square
+const FS = 'showDirectoryPicker' in window;
+
+let doc = null;            // parsed game.json, edited in place (key order is kept)
+let cleanText = null;      // serialized text at the last load/save; null = changed on load
+let diskText = null;       // game.json as last read from / written to disk
+let dirHandle = null;      // the game folder, or null when a file was opened without one
+let openedName = GAME_FILE;
+let tab = 0;               // round index, 'final' or 'settings'
+let sel = { c: 0, k: 0 };  // selected tile of the current round
+let loadNotes = [];        // fixes made while loading
+let hadImageKey = false;
+let probCache = [];
+let undoStack = [], redoStack = [], lastChange = { key: null, t: 0 };
+const media = new Map();   // image file name -> {url,w,h,size} | {missing:true} | {bad:true,...}
+let pvList = [], pvIndex = 0, pvAnswer = false;
+let drag = null, toastTimer = 0;
+let baseDoc = null;        // game.json as last read/written, normalized: the merge base
+let diskStamp = null;      // {m: lastModified, s: size} of the version in baseDoc
+let fresh = new Map();     // path -> value before a disk change, until accepted or reverted
+let freshView = new Map(); // the part of fresh that still differs from the current value
+let conflicts = [];        // {path, theirs}: both changed; yours kept
+let diskProblem = '';      // disk version could not be loaded
+let saving = false, checking = false;
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const rowValue = (ri, k) => 200 * (ri + 1) * (k + 1);
+const cluePath = (ri, c, k) => `Rounds.${ri}.Categories.${c}.Clues.${k}`;
+const getPath = (o, p) => p.split('.').reduce((a, k) => a[k], o);
+function setPath(o, p, v) { const ks = p.split('.'), last = ks.pop(); (ks.length ? getPath(o, ks.join('.')) : o)[last] = v; }
+const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const deepEqual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const getPathSafe = (o, p) => p === '' ? o : p.split('.').reduce((a, k) => a == null ? undefined : a[k], o);
+function setOrDelete(o, p, v) {
+  const ks = p.split('.'), last = ks.pop(), parent = ks.length ? getPathSafe(o, ks.join('.')) : o;
+  if (parent == null) return;
+  if (v === undefined) { if (!Array.isArray(parent)) delete parent[last]; }
+  else parent[last] = clone(v);
+}
+const fmtSize = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
+function today() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+
+/* ---------- text ---------- */
+const CHAR_FIX = [
+  [/[‘’‚‛′]/g, "'"], [/[“”„‟″]/g, '"'],
+  [/[‒–—―−]/g, '-'], [/…/g, '...'], [/[   ]/g, ' '], [/×/g, 'x']];
+function normalizeChars(s) { for (const [re, to] of CHAR_FIX) s = s.replace(re, to); return s; }
+const nonAscii = s => [...new Set(String(s).match(/[^\x00-\x7F]/g) || [])];
+function fixText(el) {
+  const v = el.value;
+  let f = normalizeChars(v);
+  if (el.dataset.oneline) f = f.replace(/[\r\n]+/g, ' ');
+  if (f !== v) {
+    const pos = el.selectionStart ?? v.length;
+    let before = normalizeChars(v.slice(0, pos));
+    if (el.dataset.oneline) before = before.replace(/[\r\n]+/g, ' ');
+    el.value = f;
+    try { el.setSelectionRange(before.length, before.length); } catch { /* number inputs */ }
+  }
+  return f;
+}
+
+/* ---------- load: make sure every key LabVIEW needs is there ---------- */
+function normalizeDoc(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('game.json does not hold a JSON object.');
+  const notes = [];
+  const need = (o, key, def, where) => { if (!(key in o) || o[key] === null) { o[key] = def; notes.push(`Added missing "${key}"${where}.`); } };
+  need(d, 'Title', '', '');
+  need(d, 'DAQ', {}, '');
+  for (const [k, v] of [['Device', 'Dev1'], ['Lines', 'port0/line0:4'], ['Active Low', false], ['Poll ms', 2]]) need(d.DAQ, k, v, ' to DAQ');
+  need(d, 'Players', [], '');
+  need(d, 'Rounds', [], '');
+  d.Rounds.forEach((r, ri) => {
+    const w = ` to round ${ri + 1}`;
+    need(r, 'Name', ['Jeopardy', 'Double Jeopardy'][ri] || `Round ${ri + 1}`, w);
+    need(r, 'Categories', [], w);
+    if (r.Categories.length > COLS) throw new Error(`Round ${ri + 1} has ${r.Categories.length} categories; the board holds ${COLS}. Fix game.json by hand first.`);
+    if (r.Categories.length < COLS) notes.push(`Round ${ri + 1} had ${r.Categories.length} categories; added empty ones to make ${COLS}.`);
+    while (r.Categories.length < COLS) r.Categories.push({ Name: '', Clues: [] });
+    r.Categories.forEach((cat, ci) => {
+      const wc = ` to round ${ri + 1}, category ${ci + 1}`;
+      need(cat, 'Name', '', wc);
+      need(cat, 'Clues', [], wc);
+      if (cat.Clues.length > ROWS) throw new Error(`Round ${ri + 1}, category ${ci + 1} has ${cat.Clues.length} clues; the board holds ${ROWS}. Fix game.json by hand first.`);
+      if (cat.Clues.length < ROWS && cat.Clues.length) notes.push(`Round ${ri + 1}, category ${ci + 1} had ${cat.Clues.length} clues; added empty ones to make ${ROWS}.`);
+      for (let k = cat.Clues.length; k < ROWS; k++) cat.Clues.push({ Clue: '', Answer: '', Value: rowValue(ri, k), 'Daily Double': false });
+      cat.Clues.forEach((cl, k) => {
+        const wk = ` to round ${ri + 1}, category ${ci + 1}, row ${k + 1}`;
+        need(cl, 'Clue', '', wk); need(cl, 'Answer', '', wk);
+        need(cl, 'Value', rowValue(ri, k), wk); need(cl, 'Daily Double', false, wk);
+        if (cl.Value !== rowValue(ri, k)) { notes.push(`Round ${ri + 1}, category ${ci + 1}, row ${k + 1}: value ${cl.Value} set to ${rowValue(ri, k)}.`); cl.Value = rowValue(ri, k); }
+      });
+    });
+  });
+  need(d, 'Final', {}, '');
+  for (const k of ['Category', 'Clue', 'Answer']) need(d.Final, k, '', ' to Final');
+  return notes;
+}
+
+/* ---------- save format: same layout as the hand-written file, one clue per line ---------- */
+const q = s => JSON.stringify(String(s)).replace(/[\u007f-￿]/g, ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+const isPrim = v => v === null || typeof v !== 'object';
+function inline(v) {
+  if (Array.isArray(v)) return '[' + v.map(inline).join(', ') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).map(k => q(k) + ': ' + inline(v[k])).join(', ') + '}';
+  return typeof v === 'string' ? q(v) : JSON.stringify(v);
+}
+function fmt(v, ind, key) {
+  if (isPrim(v)) return inline(v);
+  const inner = ind + '  ';
+  if (Array.isArray(v)) {
+    if (!v.length || v.every(isPrim)) return inline(v);
+    return '[\n' + v.map(e => inner + (key === 'Clues' ? inline(e) : fmt(e, inner, null))).join(',\n') + '\n' + ind + ']';
+  }
+  const keys = Object.keys(v);
+  if (!keys.length) return '{}';
+  return '{\n' + keys.map(k => inner + q(k) + ': ' + fmt(v[k], inner, k)).join(',\n') + '\n' + ind + '}';
+}
+function imageHolders(d) {
+  const list = [];
+  (d.Rounds || []).forEach(r => (r.Categories || []).forEach(c => (c.Clues || []).forEach(cl => list.push(cl))));
+  if (d.Final) list.push(d.Final);
+  return list;
+}
+function prepareForSave(d) {
+  const out = JSON.parse(JSON.stringify(d));
+  const holders = imageHolders(out);
+  const useKeys = hadImageKey || holders.some(h => h.Image);
+  for (const h of holders) {
+    if (useKeys) { if (typeof h.Image !== 'string') h.Image = h.Image == null ? '' : String(h.Image); }
+    else if ('Image' in h && !h.Image) delete h.Image;
+  }
+  return out;
+}
+function serialize(d = doc) { return fmt(prepareForSave(d), '', null) + '\n'; }
+const isDirty = () => !!doc && serialize() !== cleanText;
+
+/* ---------- checks (mirror Validate Game Config.vi, plus editor warnings) ---------- */
+function countLines(spec) {
+  let total = 0;
+  for (const part of String(spec).split(',')) {
+    const m = part.match(/line(\d+)(?::(\d+))?\s*$/i);
+    if (!m) return 0;
+    total += m[2] !== undefined ? Math.abs(+m[2] - +m[1]) + 1 : 1;
+  }
+  return total;
+}
+function problems() {
+  const out = [], d = doc;
+  const add = (level, text, go) => out.push({ level, text, go });
+  const chars = (s, where, go) => { const c = nonAscii(s); if (c.length) add('warn', `${where} contains ${c.join(' ')}, which LabVIEW may not show correctly.`, go); };
+  const image = (name, where, go) => {
+    if (!name || !dirHandle) return;
+    const m = media.get(name);
+    if (!m) return;
+    if (m.missing) add('warn', `${where}: image media\\${name} is missing.`, go);
+    else if (m.bad) add('warn', `${where}: media\\${name} is not a readable image.`, go);
+    else if (m.size > BIG_IMAGE) add('warn', `${where}: media\\${name} is large (${fmtSize(m.size)}); a smaller file loads faster.`, go);
+  };
+  if (!String(d.Title).trim()) add('warn', 'The game title is empty.', { tab: 'settings', path: 'Title' });
+  chars(d.Title, 'The title', { tab: 'settings', path: 'Title' });
+  const n = d.Players.length;
+  if (n < MIN_PLAYERS || n > MAX_PLAYERS) add('error', `There are ${n} players; the game needs 1 to 8.`, { tab: 'settings' });
+  d.Players.forEach((p, i) => { if (!String(p).trim()) add('warn', `Player ${i + 1} has no name.`, { tab: 'settings', path: `Players.${i}` }); });
+  const lines = countLines(d.DAQ.Lines);
+  if (lines && lines !== n) add('warn', `${n} players, but DAQ Lines "${d.DAQ.Lines}" is ${lines} buzzer${lines === 1 ? '' : 's'}.`, { tab: 'settings', path: 'DAQ.Lines' });
+  if (!Number.isInteger(d.DAQ['Poll ms']) || d.DAQ['Poll ms'] < 1) add('warn', 'The DAQ poll interval should be a whole number of milliseconds, 1 or more.', { tab: 'settings', path: 'DAQ.Poll ms' });
+  if (!d.Rounds.length) add('error', 'The file has no rounds; the game needs at least one.', { tab: 'settings' });
+  d.Rounds.forEach((r, ri) => {
+    const rn = String(r.Name).trim() || `Round ${ri + 1}`, seen = new Set();
+    if (!String(r.Name).trim()) add('warn', `Round ${ri + 1} has no name.`, { tab: 'settings', path: `Rounds.${ri}.Name` });
+    r.Categories.forEach((cat, c) => {
+      const cp = `Rounds.${ri}.Categories.${c}`, nm = String(cat.Name).trim(), cn = nm ? `"${nm}"` : `category ${c + 1}`;
+      const gn = { tab: ri, c, path: `${cp}.Name` };
+      if (!nm) add('warn', `${rn}: category ${c + 1} has no name.`, gn);
+      else {
+        if (seen.has(nm.toLowerCase())) add('warn', `${rn}: two categories are named "${nm}".`, gn);
+        seen.add(nm.toLowerCase());
+        if (nm.length > HEAD_MAX) add('warn', `${rn}: ${cn} is long and may not fit its heading.`, gn);
+      }
+      chars(cat.Name, `${rn}: the name of ${cn}`, gn);
+      cat.Clues.forEach((cl, k) => {
+        const p = cluePath(ri, c, k), where = `${rn}: ${cn} $${cl.Value}`, g = f => ({ tab: ri, c, k, path: `${p}.${f}` });
+        if (k < 2 && cl['Daily Double']) add('error', `${where} is a Daily Double in row ${k + 1}; the game allows rows 3 to 5. Fix it on the LabVIEW side or in game.json.`, g('Clue'));
+        if (!String(cl.Clue).trim()) add('warn', `${where}: the clue is empty.`, g('Clue'));
+        if (!String(cl.Answer).trim()) add('warn', `${where}: the answer is empty.`, g('Answer'));
+        chars(cl.Clue + cl.Answer, where, g('Clue'));
+        image(cl.Image, where, { tab: ri, c, k });
+      });
+    });
+  });
+  const f = d.Final, gf = p => ({ tab: 'final', path: `Final.${p}` });
+  if (!String(f.Category).trim()) add('warn', 'Final Jeopardy has no category.', gf('Category'));
+  if (!String(f.Clue).trim()) add('warn', 'Final Jeopardy: the clue is empty.', gf('Clue'));
+  if (!String(f.Answer).trim()) add('warn', 'Final Jeopardy: the answer is empty.', gf('Answer'));
+  chars(f.Category + f.Clue + f.Answer, 'Final Jeopardy', gf('Clue'));
+  image(f.Image, 'Final Jeopardy', { tab: 'final' });
+  return out.sort((a, b) => (a.level === 'error' ? 0 : 1) - (b.level === 'error' ? 0 : 1));
+}
+
+/* ---------- undo ---------- */
+function beginChange(key) {
+  const now = Date.now();
+  if (key === null || key !== lastChange.key || now - lastChange.t > 1500) {
+    undoStack.push(JSON.stringify(doc));
+    if (undoStack.length > 300) undoStack.shift();
+    redoStack = [];
+  }
+  lastChange = { key, t: now };
+}
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(doc)); doc = JSON.parse(undoStack.pop()); lastChange = { key: null, t: 0 }; render(); probeAll(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(doc)); doc = JSON.parse(redoStack.pop()); lastChange = { key: null, t: 0 }; render(); probeAll(); }
+
+/* ---------- board edits ---------- */
+function swapTiles(ri, c1, k1, c2, k2) {
+  const cats = doc.Rounds[ri].Categories, a = cats[c1].Clues[k1], b = cats[c2].Clues[k2];
+  const rebuild = (slot, content) => {
+    const o = {};
+    for (const key of Object.keys(content)) o[key] = PINNED.includes(key) ? slot[key] : content[key];
+    for (const key of PINNED) if (!(key in o)) o[key] = slot[key];
+    return o;
+  };
+  beginChange(null);
+  cats[c1].Clues[k1] = rebuild(a, b);
+  cats[c2].Clues[k2] = rebuild(b, a);
+}
+function moveCategory(ri, from, to) {
+  const cats = doc.Rounds[ri].Categories;
+  const pinned = cats.map(cat => cat.Clues.map(cl => PINNED.map(key => cl[key])));
+  beginChange(null);
+  const [moved] = cats.splice(from, 1);
+  cats.splice(to, 0, moved);
+  cats.forEach((cat, c) => cat.Clues.forEach((cl, k) => PINNED.forEach((key, i) => { cl[key] = pinned[c][k][i]; })));
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  const app = $('#app');
+  if (doc && typeof tab === 'number' && !doc.Rounds[tab]) tab = doc.Rounds.length ? 0 : 'final';
+  if (doc) pruneFresh();
+  probCache = doc ? problems() : [];
+  renderTabs();
+  renderStatus();
+  if (!doc) { app.innerHTML = emptyHTML(); showReopen(); return; }
+  const isRound = typeof tab === 'number';
+  const content = isRound ? boardHTML() : tab === 'final' ? finalHTML() : settingsHTML();
+  app.innerHTML = `<section class="content">${bannerHTML()}${content}</section><aside class="side">${isRound ? '<div id="detail" class="panel"></div>' : ''}<div id="problems" class="panel"></div></aside>`;
+  if (isRound) renderDetail();
+  renderProblems();
+  updateCounts();
+}
+function refreshLight() {
+  const freshBefore = freshView.size;
+  pruneFresh();
+  if (freshView.size !== freshBefore) { const f = captureFocus(); render(); restoreFocus(f); return; }   // a change was typed back to what it was
+  probCache = problems();
+  renderTabs(); renderStatus(); renderProblems(); updateCounts();
+  if (typeof tab === 'number') {
+    $$('.tile').forEach(el => { const c = +el.dataset.c, k = +el.dataset.k; el.className = tileClass(c, k); el.innerHTML = tileInner(c, k); });
+    $$('.head').forEach(el => el.classList.toggle('fresh', freshView.has(`Rounds.${tab}.Categories.${el.dataset.col}.Name`)));
+    const t = $('#d-title');
+    if (t) { const cat = doc.Rounds[tab].Categories[sel.c]; t.textContent = `${cat.Name || `Category ${sel.c + 1}`} · $${cat.Clues[sel.k].Value}`; }
+  }
+}
+function renderTabs() {
+  const nav = $('#tabs');
+  if (!doc) { nav.innerHTML = ''; return; }
+  const counts = new Map();
+  for (const p of probCache) {
+    if (!p.go) continue;
+    const n = counts.get(p.go.tab) || { err: 0, warn: 0 };
+    n[p.level === 'error' ? 'err' : 'warn']++;
+    counts.set(p.go.tab, n);
+  }
+  const freshCount = new Map();
+  for (const p of freshView.keys()) freshCount.set(freshTab(p), (freshCount.get(freshTab(p)) || 0) + 1);
+  const items = [...doc.Rounds.map((r, i) => [i, String(r.Name).trim() || `Round ${i + 1}`]), ['final', 'Final'], ['settings', 'Settings']];
+  nav.innerHTML = items.map(([id, label]) => {
+    const n = counts.get(id), f = freshCount.get(id);
+    const badge = n ? `<span class="badge${n.err ? ' error' : ''}" title="${n.err} errors, ${n.warn} warnings">${n.err + n.warn}</span>` : '';
+    const fb = f ? `<span class="badge fresh" title="${f} changes from disk to review">${f}</span>` : '';
+    return `<button class="tab${id === tab ? ' on' : ''}" data-tab="${id}">${esc(label)}${badge}${fb}</button>`;
+  }).join('');
+}
+function renderStatus() {
+  const dirty = isDirty();
+  $('#file').textContent = !doc ? '' : dirHandle ? `${dirHandle.name}\\${GAME_FILE}` : `${openedName} (Save downloads a copy)`;
+  const st = $('#status');
+  st.textContent = !doc ? '' : dirty ? '● Unsaved changes' : 'All changes saved';
+  st.classList.toggle('dirty', dirty);
+  $('#b-save').disabled = !dirty;
+  $('#b-undo').disabled = !undoStack.length;
+  $('#b-redo').disabled = !redoStack.length;
+  $('#b-preview').disabled = !doc;
+  $('#live').hidden = !(doc && dirHandle);
+  document.title = (dirty ? '● ' : '') + 'Jeopardy Editor';
+}
+function tileLevel(c, k) {
+  let lvl = '';
+  for (const p of probCache) if (p.go && p.go.tab === tab && p.go.c === c && p.go.k === k) { if (p.level === 'error') return 'error'; lvl = 'warn'; }
+  return lvl;
+}
+function tileFresh(c, k) {
+  const p = cluePath(tab, c, k);
+  for (const q of freshView.keys()) if (q === p || q.startsWith(p + '.')) return true;
+  return false;
+}
+const tileClass = (c, k) => `tile${sel.c === c && sel.k === k ? ' sel' : ''}${tileFresh(c, k) ? ' fresh' : ''}`;
+function tileInner(c, k) {
+  const cl = doc.Rounds[tab].Categories[c].Clues[k], lvl = tileLevel(c, k), empty = !String(cl.Clue).trim();
+  return `<span class="val">$${cl.Value}</span>${cl.Image ? '<span class="imgchip" title="Has an image">IMG</span>' : ''}${lvl ? `<span class="flag ${lvl}"></span>` : ''}` +
+    (tileFresh(c, k) ? '<span class="newchip" title="Changed on disk; click to review">CHANGED</span>' : '') +
+    `<span class="clue${empty ? ' none' : ''}">${empty ? 'No clue yet' : esc(cl.Clue)}</span><span class="ans">${esc(cl.Answer)}</span>`;
+}
+function boardHTML() {
+  const r = doc.Rounds[tab];
+  let h = '<div class="board">';
+  r.Categories.forEach((cat, c) => {
+    h += `<div class="head${freshView.has(`Rounds.${tab}.Categories.${c}.Name`) ? ' fresh' : ''}" data-col="${c}"><span class="grip" draggable="true" data-col="${c}" title="Drag to move this category">⋮⋮</span>` +
+      `<textarea class="headin" rows="2" data-oneline="1" data-path="Rounds.${tab}.Categories.${c}.Name" placeholder="Category ${c + 1}" aria-label="Category ${c + 1} name">${esc(cat.Name)}</textarea></div>`;
+  });
+  for (let k = 0; k < ROWS; k++) for (let c = 0; c < COLS; c++)
+    h += `<div class="${tileClass(c, k)}" tabindex="0" role="button" draggable="true" data-c="${c}" data-k="${k}">${tileInner(c, k)}</div>`;
+  return h + '</div><p class="hint board-hint">Click a tile to edit it; arrow keys move between tiles. Drag a tile onto another to swap their clues (the values stay with the row). Drag ⋮⋮ to move a category. Drop an image file on a tile to attach it.</p>';
+}
+function renderDetail() {
+  const box = $('#detail');
+  if (!box) return;
+  const r = doc.Rounds[tab], cat = r.Categories[sel.c], cl = cat.Clues[sel.k], p = cluePath(tab, sel.c, sel.k);
+  box.innerHTML = `<h2 id="d-title">${esc(cat.Name || `Category ${sel.c + 1}`)} · $${cl.Value}</h2>
+    <div class="sub">${esc(r.Name)} · category ${sel.c + 1}, row ${sel.k + 1}</div>
+    ${freshBox('tile')}
+    <label class="f" for="f-clue">Clue <span class="count" data-count="f-clue"></span></label>
+    <textarea id="f-clue" class="in" rows="5" data-path="${p}.Clue">${esc(cl.Clue)}</textarea>
+    <label class="f" for="f-answer">Answer</label>
+    <textarea id="f-answer" class="in" rows="2" data-path="${p}.Answer">${esc(cl.Answer)}</textarea>
+    <label class="f">Image</label>${mediaHTML(p)}
+    <div class="row"><button data-act="preview">Preview on the game screen</button></div>`;
+  updateCounts();
+}
+function mediaHTML(path) {
+  if (!dirHandle) return '<div class="mediabox off">Open the game folder to attach images.</div>';
+  const name = getPath(doc, path).Image || '';
+  let inner;
+  if (name) {
+    const m = media.get(name);
+    const meta = !m ? 'Checking…' : m.missing ? `<span class="bad">media\\${esc(name)} is missing</span>` : m.bad ? '<span class="bad">Not a readable image</span>' : `${m.w} × ${m.h} px · ${fmtSize(m.size)}`;
+    inner = `${m && m.url && !m.bad ? `<img src="${m.url}" alt="">` : ''}<div class="mname">${esc(name)}</div><div class="hint">${meta}</div>
+      <div class="row center"><button data-act="pick-image" data-target="${path}">Replace…</button><button data-act="remove-image" data-target="${path}">Remove</button></div>`;
+  } else {
+    inner = `<div>Drop a PNG, JPEG or BMP here</div><div class="row center"><button data-act="pick-image" data-target="${path}">Choose a file…</button></div>`;
+  }
+  return `<div class="mediabox" data-drop-image="${path}">${inner}<p class="hint">Copied into media\\ beside game.json. The game does not show images yet.</p></div>`;
+}
+function finalHTML() {
+  const f = doc.Final;
+  return `<div class="card final"><h2>Final Jeopardy</h2>${freshBox('final')}
+    <label class="f" for="f-fcat">Category</label><input id="f-fcat" class="in" data-oneline="1" data-path="Final.Category" value="${esc(f.Category)}">
+    <label class="f" for="f-fclue">Clue <span class="count" data-count="f-fclue"></span></label><textarea id="f-fclue" class="in" rows="5" data-path="Final.Clue">${esc(f.Clue)}</textarea>
+    <label class="f" for="f-fans">Answer</label><textarea id="f-fans" class="in" rows="2" data-path="Final.Answer">${esc(f.Answer)}</textarea>
+    <label class="f">Image</label>${mediaHTML('Final')}
+    <div class="row"><button data-act="preview">Preview on the game screen</button></div></div>`;
+}
+function settingsHTML() {
+  const d = doc;
+  const players = d.Players.map((p, i) => `<div class="prow"><span class="pnum">${i + 1}</span><input class="in" data-oneline="1" data-path="Players.${i}" value="${esc(p)}" aria-label="Player ${i + 1}">` +
+    `<button data-act="del-player" data-i="${i}" title="Remove player ${i + 1}" ${d.Players.length <= MIN_PLAYERS ? 'disabled' : ''}>✕</button></div>`).join('');
+  return `${freshBox('settings')}<div class="cards">
+    <div class="card"><h2>Game</h2>
+      <label class="f" for="s-title">Title (top banner)</label><input id="s-title" class="in" data-oneline="1" data-path="Title" value="${esc(d.Title)}">
+      ${d.Rounds.map((r, i) => `<label class="f" for="s-r${i}">Round ${i + 1} name</label><input id="s-r${i}" class="in" data-oneline="1" data-path="Rounds.${i}.Name" value="${esc(r.Name)}">`).join('')}
+      <p class="hint">Values are fixed by row: ${d.Rounds.map((r, i) => `${esc(r.Name)} $${rowValue(i, 0)} to $${rowValue(i, ROWS - 1)}`).join(', ')}. Daily Doubles are set on the LabVIEW side.</p>
+    </div>
+    <div class="card"><h2>Players</h2><p class="hint">1 to 8 names, in buzzer order.</p>${players}
+      <div class="row"><button data-act="add-player" ${d.Players.length >= MAX_PLAYERS ? 'disabled' : ''}>Add player</button></div></div>
+    <details class="card"><summary>DAQ buzzers</summary>
+      <p class="warnbox">Hardware settings for the buzzer box. A wrong value here stops the buzzers working.</p>
+      <label class="f" for="s-dev">Device</label><input id="s-dev" class="in" data-oneline="1" data-path="DAQ.Device" value="${esc(d.DAQ.Device)}">
+      <label class="f" for="s-lines">Lines</label><input id="s-lines" class="in" data-oneline="1" data-path="DAQ.Lines" value="${esc(d.DAQ.Lines)}">
+      <label class="check"><input type="checkbox" data-path="DAQ.Active Low" ${d.DAQ['Active Low'] ? 'checked' : ''}> Active low (a pressed button reads 0)</label>
+      <label class="f" for="s-poll">Poll interval (ms)</label><input id="s-poll" class="in" type="number" min="1" step="1" data-type="int" data-path="DAQ.Poll ms" value="${esc(d.DAQ['Poll ms'])}">
+    </details></div>`;
+}
+function renderProblems() {
+  const box = $('#problems');
+  if (!box) return;
+  let h = '<h3>Checks</h3>';
+  if (loadNotes.length) h += `<div class="notes"><b>Fixed while loading</b> (written at the next save):<ul>${loadNotes.slice(0, 8).map(n => `<li>${esc(n)}</li>`).join('')}${loadNotes.length > 8 ? `<li>…and ${loadNotes.length - 8} more</li>` : ''}</ul></div>`;
+  if (!probCache.length) h += '<p class="ok">✓ No problems. The game will accept this file.</p>';
+  else h += `<ul class="probs">${probCache.map((p, i) => `<li><button class="prob ${p.level}" data-prob="${i}"><span class="lvl">${p.level === 'error' ? 'Error: the game will refuse the file' : 'Warning'}</span>${esc(p.text)}</button></li>`).join('')}</ul>`;
+  box.innerHTML = h;
+}
+function updateCounts() { $$('[data-count]').forEach(el => { const t = document.getElementById(el.dataset.count); if (t) el.textContent = `${t.value.length} characters`; }); }
+function emptyHTML() {
+  return `<div class="empty"><div class="card"><h1>Jeopardy Editor</h1>
+    <p>Edit the categories and clues in <b>game.json</b> for the LabVIEW Jeopardy game.</p>
+    ${FS ? `<div class="row center"><button class="primary big" data-act="open-folder">Open game folder…</button><button class="big" id="reopenBtn" data-act="reopen" hidden></button></div>
+      <p class="hint">Choose the folder that holds game.json (LVUGJeopardy). Save writes game.json in place, after keeping the day's first version as game.backup-YYYY-MM-DD.json beside it. Images go in media\\.</p>`
+    : '<p class="warnbox">This browser cannot save files in place. Use Microsoft Edge or Chrome for the full editor. You can still open game.json here; Save then downloads a copy.</p>'}
+    <div class="row center"><button class="linkish" data-act="open-json">${FS ? 'Or open a game.json file on its own (Save downloads a copy)' : 'Open game.json…'}</button></div>
+  </div></div>`;
+}
+async function showReopen() {
+  if (!FS) return;
+  const h = await kvGet('dir').catch(() => null);
+  const b = $('#reopenBtn');
+  if (h && b && !doc) { b.hidden = false; b.textContent = `Reopen “${h.name}”`; }
+}
+
+/* ---------- navigation ---------- */
+function selectTile(c, k, focusClue) {
+  sel = { c, k };
+  $$('.tile').forEach(el => el.classList.toggle('sel', +el.dataset.c === c && +el.dataset.k === k));
+  renderDetail();
+  if (focusClue) $('#f-clue')?.focus();
+}
+function goTo(g) {
+  if (!g) return;
+  tab = g.tab;
+  if (g.c !== undefined) sel = { c: g.c, k: g.k ?? sel.k };
+  render();
+  if (g.path) {
+    const el = $(`[data-path="${g.path}"]`);
+    if (el) { const det = el.closest('details'); if (det) det.open = true; el.focus(); }
+  }
+}
+
+/* ---------- files ---------- */
+function loadText(text) {
+  let d, notes;
+  try { d = JSON.parse(text); } catch (e) { toast(`game.json is not valid JSON: ${e.message}`, true); return false; }
+  try { notes = normalizeDoc(d); } catch (e) { toast(e.message, true); return false; }
+  doc = d; diskText = text; loadNotes = notes;
+  baseDoc = clone(d); diskStamp = null; fresh = new Map(); freshView = new Map(); conflicts = []; diskProblem = '';
+  hadImageKey = imageHolders(d).some(h => 'Image' in h);
+  cleanText = notes.length ? null : serialize();
+  undoStack = []; redoStack = []; lastChange = { key: null, t: 0 };
+  tab = doc.Rounds.length ? 0 : 'final'; sel = { c: 0, k: 0 };
+  render();
+  return true;
+}
+const confirmDiscard = () => !isDirty() || confirm('You have unsaved changes. Discard them?');
+async function pickFolder() {
+  if (!confirmDiscard()) return;
+  let h;
+  try { h = await window.showDirectoryPicker({ id: 'jeopardy-game', mode: 'readwrite' }); }
+  catch (e) { if (e.name !== 'AbortError') toast(e.message, true); return; }
+  await openFolder(h);
+}
+async function reopen() {
+  const h = await kvGet('dir').catch(() => null);
+  if (!h) return;
+  if (await h.requestPermission({ mode: 'readwrite' }) !== 'granted') { toast('The folder was not opened: permission was not given.', true); return; }
+  await openFolder(h);
+}
+async function openFolder(h) {
+  let fh;
+  try { fh = await h.getFileHandle(GAME_FILE); } catch { toast(`“${h.name}” has no game.json. Choose the folder that holds it.`, true); return; }
+  const file = await fh.getFile(), text = await file.text();
+  const prev = dirHandle;
+  dirHandle = h;
+  clearMedia();
+  if (!loadText(text)) { dirHandle = prev; render(); return; }
+  diskStamp = { m: file.lastModified, s: file.size };
+  kvSet('dir', h).catch(() => {});
+  probeAll();
+}
+async function writeFile(dir, name, data) {
+  const h = await dir.getFileHandle(name, { create: true });
+  const w = await h.createWritable();   // written to a temporary file, swapped in on close
+  await w.write(data);
+  await w.close();
+}
+async function save() {
+  if (!doc || !isDirty() || saving) return;
+  const errs = probCache.filter(p => p.level === 'error');
+  if (errs.length && !confirm(`The game will refuse this file:\n\n${errs.map(p => '• ' + p.text).join('\n')}\n\nSave anyway?`)) return;
+  const text = serialize();
+  if (!dirHandle) { download(text); cleanText = text; refreshLight(); toast('Downloaded game.json. Copy it over the game\'s game.json.'); return; }
+  saving = true;
+  try {
+    if (await dirHandle.queryPermission({ mode: 'readwrite' }) !== 'granted' &&
+        await dirHandle.requestPermission({ mode: 'readwrite' }) !== 'granted') { toast('Not saved: no permission to write the folder.', true); return; }
+    let current = '';
+    try { current = await (await (await dirHandle.getFileHandle(GAME_FILE)).getFile()).text(); } catch { /* gone */ }
+    if (current && current !== diskText) {
+      saving = false;
+      if (applyDisk(current)) toast('game.json changed on disk just before saving. That change is merged here: check it, then save again.', true);
+      return;
+    }
+    const bname = `game.backup-${today()}.json`;
+    const exists = await dirHandle.getFileHandle(bname).then(() => true, () => false);
+    let note = `today's backup ${bname} already existed and was kept`;
+    if (!exists && current) { await writeFile(dirHandle, bname, current); note = `previous version kept as ${bname}`; }
+    await writeFile(dirHandle, GAME_FILE, text);
+    const written = await (await dirHandle.getFileHandle(GAME_FILE)).getFile();
+    diskStamp = { m: written.lastModified, s: written.size };
+    diskText = text; cleanText = text; loadNotes = [];
+    baseDoc = JSON.parse(text); normalizeDoc(baseDoc);
+    refreshLight();
+    toast(`Saved game.json (${note}).`);
+  } catch (e) { toast(`Not saved: ${e.message}`, true); }
+  finally { saving = false; }
+}
+function download(text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = GAME_FILE;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- images ---------- */
+function clearMedia() { media.forEach(m => m.url && URL.revokeObjectURL(m.url)); media.clear(); }
+function imgSize(url) {
+  return new Promise(res => { const i = new Image(); i.onload = () => res({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => res({ bad: true }); i.src = url; });
+}
+async function probe(name) {
+  try {
+    const md = await dirHandle.getDirectoryHandle(MEDIA_DIR);
+    const f = await (await md.getFileHandle(name)).getFile();
+    const url = URL.createObjectURL(f);
+    media.set(name, { url, size: f.size, ...(await imgSize(url)) });
+  } catch { media.set(name, { missing: true }); }
+}
+async function probeAll() {
+  if (!dirHandle || !doc) return;
+  const names = [...new Set(imageHolders(doc).map(h => h.Image).filter(Boolean))].filter(n => !media.has(n));
+  if (!names.length) return;
+  await Promise.all(names.map(probe));
+  const active = document.activeElement;
+  if (typeof tab === 'number') { refreshLight(); renderDetail(); }
+  else render();
+  if (active && active.id && document.getElementById(active.id)) document.getElementById(active.id).focus();
+}
+async function attachImage(file, path) {
+  if (!file) return;
+  if (!dirHandle) { toast('Open the game folder to attach images.', true); return; }
+  const dot = file.name.lastIndexOf('.'), ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
+  if (!IMAGE_TYPES.includes(ext)) { toast(`${file.name}: use PNG, JPEG or BMP. LabVIEW reads those without add-ons.`, true); return; }
+  try {
+    const md = await dirHandle.getDirectoryHandle(MEDIA_DIR, { create: true });
+    const base = file.name.slice(0, dot).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'image';
+    let name = `${base}.${ext}`, n = 2, reuse = false;
+    for (;;) {
+      const existing = await md.getFileHandle(name).then(h => h.getFile(), () => null);
+      if (!existing) break;
+      if (existing.size === file.size) { reuse = true; break; }
+      name = `${base}-${n++}.${ext}`;
+    }
+    if (!reuse) await writeFile(md, name, file);
+    const old = media.get(name);
+    if (old && old.url) URL.revokeObjectURL(old.url);
+    media.delete(name);
+    beginChange(null);
+    getPath(doc, path).Image = name;
+    await probe(name);
+    render();
+    toast(reuse ? `Using media\\${name}, which was already there.` : `Copied into media\\${name}.`);
+  } catch (e) { toast(`Image not added: ${e.message}`, true); }
+}
+
+/* ---------- live: watch game.json and merge changes made on disk ---------- */
+// Three-way merge: what only one side changed wins; what both changed differently keeps yours.
+function merge3(base, mine, theirs, path, conf) {
+  if (deepEqual(mine, theirs) || deepEqual(base, mine)) return clone(theirs);
+  if (deepEqual(base, theirs)) return clone(mine);
+  const sub = k => path === '' ? String(k) : `${path}.${k}`;
+  if (isObj(mine) && isObj(theirs)) {
+    const b = isObj(base) ? base : {}, out = {};
+    for (const k of [...Object.keys(theirs), ...Object.keys(mine).filter(k => !(k in theirs))]) {
+      const v = merge3(b[k], mine[k], theirs[k], sub(k), conf);
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs) && Array.isArray(base) && mine.length === theirs.length && base.length === mine.length)
+    return mine.map((m, i) => merge3(base[i], m, theirs[i], sub(i), conf));
+  conf.push({ path, theirs: clone(theirs) });
+  return clone(mine);
+}
+function diffPaths(a, b, path, out) {
+  if (deepEqual(a, b)) return out;
+  const sub = k => path === '' ? String(k) : `${path}.${k}`;
+  if (isObj(a) && isObj(b)) for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) diffPaths(a[k], b[k], sub(k), out);
+  else if (Array.isArray(a) && Array.isArray(b) && a.length === b.length) a.forEach((x, i) => diffPaths(x, b[i], sub(i), out));
+  else out.push(path);
+  return out;
+}
+// What is shown: disk changes still different from what they replaced (so undo hides them and redo shows them again).
+function pruneFresh() { freshView = new Map([...fresh].filter(([p, old]) => !deepEqual(getPathSafe(doc, p), old))); }
+function freshTab(p) {
+  const m = p.match(/^Rounds\.(\d+)\.Categories(\.|$)/);
+  return m ? +m[1] : /^Final(\.|$)/.test(p) ? 'final' : 'settings';
+}
+function inScope(scope, p) {
+  if (scope === 'tile') {
+    const cp = cluePath(tab, sel.c, sel.k);
+    return p === cp || p.startsWith(cp + '.') || p === `Rounds.${tab}.Categories.${sel.c}.Name`;
+  }
+  return freshTab(p) === scope;
+}
+function fieldLabel(p) {
+  try {
+    let m;
+    if ((m = p.match(/^Rounds\.(\d+)\.Categories\.(\d+)\.Clues\.(\d+)\.?(.*)$/))) {
+      const r = doc.Rounds[+m[1]], cat = r.Categories[+m[2]];
+      return `${r.Name}: ${cat.Name || `category ${+m[2] + 1}`} $${cat.Clues[+m[3]].Value}${m[4] ? ' ' + m[4] : ''}`;
+    }
+    if ((m = p.match(/^Rounds\.(\d+)\.Categories\.(\d+)\.Name$/))) return `${doc.Rounds[+m[1]].Name}: category ${+m[2] + 1} name`;
+    if ((m = p.match(/^Rounds\.(\d+)\.Name$/))) return `Round ${+m[1] + 1} name`;
+    if ((m = p.match(/^Players\.(\d+)$/))) return `Player ${+m[1] + 1}`;
+    if ((m = p.match(/^Final\.(.+)$/))) return `Final ${m[1]}`;
+  } catch { /* shape changed */ }
+  return p.replace(/\./g, ' ') || 'the whole file';
+}
+function shortLabel(p) {
+  if (/\.Categories\.\d+\.Name$/.test(p)) return 'Category name';
+  if (/\.Clues\.\d+\./.test(p) || /^Final\./.test(p)) return p.split('.').pop();
+  return fieldLabel(p);
+}
+function showVal(v) {
+  if (v === undefined || v === null) return '(nothing)';
+  if (typeof v === 'string') return v ? `"${v.length > 160 ? v.slice(0, 160) + '…' : v}"` : '(empty)';
+  if (Array.isArray(v)) return v.map(showVal).join(', ');
+  return JSON.stringify(v);
+}
+function bannerHTML() {
+  let h = '';
+  if (diskProblem) h += `<div class="banner bad">${esc(diskProblem)}</div>`;
+  if (conflicts.length) h += `<div class="banner conf"><b>game.json changed on disk in ${conflicts.length === 1 ? 'a field' : `${conflicts.length} fields`} you were also editing.</b> Your version was kept. The disk has:<ul>` +
+    conflicts.slice(0, 6).map(c => `<li>${esc(fieldLabel(c.path))}: ${esc(showVal(c.theirs))}</li>`).join('') +
+    (conflicts.length > 6 ? `<li>…and ${conflicts.length - 6} more</li>` : '') +
+    '</ul><div class="row"><button data-act="use-disk">Use the disk version</button><button data-act="keep-mine">Keep mine</button></div></div>';
+  if (freshView.size) h += `<div class="banner"><b>${freshView.size} change${freshView.size === 1 ? '' : 's'} loaded from game.json on disk</b>, highlighted in teal. Click a highlighted tile to see what it was. ` +
+    '<button data-act="accept-all">Accept all</button> <button data-act="revert-all">Revert all</button></div>';
+  return h;
+}
+function freshBox(scope) {
+  const items = [...freshView].filter(([p]) => inScope(scope, p));
+  if (!items.length) return '';
+  return `<div class="freshbox"><b>Changed on disk</b><ul>` +
+    items.map(([p, old]) => `<li><b>${esc(shortLabel(p))}</b> <span class="was">was ${esc(showVal(old))}</span><button class="linkbtn" data-act="revert-one" data-p="${esc(p)}">Revert</button></li>`).join('') +
+    `</ul><div class="row"><button data-act="accept-scope" data-scope="${scope}">Accept</button><button data-act="revert-scope" data-scope="${scope}">Revert${items.length > 1 ? ' all' : ''}</button></div></div>`;
+}
+function revertFresh(pred) {
+  const items = [...fresh].filter(([p]) => pred(p));
+  if (!items.length) return;
+  beginChange(null);
+  for (const [p, old] of items) { setOrDelete(doc, p, old); fresh.delete(p); }
+  render();
+  toast('Reverted here. Save to write it back to game.json.');
+}
+function captureFocus() {
+  const el = document.activeElement, c = $('.content');
+  return { path: el && el.dataset ? el.dataset.path : null, s: el && el.selectionStart, e: el && el.selectionEnd, top: el && el.scrollTop, scroll: c ? c.scrollTop : 0 };
+}
+function restoreFocus(f) {
+  const c = $('.content');
+  if (c) c.scrollTop = f.scroll;
+  if (!f.path) return;
+  const el = $(`[data-path="${f.path}"]`);
+  if (!el) return;
+  el.focus();
+  try { el.setSelectionRange(f.s, f.e); } catch { /* not a text field */ }
+  el.scrollTop = f.top;
+}
+function applyDisk(text) {
+  let theirs, notes;
+  try { theirs = JSON.parse(text); notes = normalizeDoc(theirs); }
+  catch (e) {
+    diskProblem = `game.json on disk cannot be loaded: ${e.message} Your copy here is unchanged; it reloads when the file is fixed.`;
+    const f = captureFocus(); render(); restoreFocus(f);
+    return false;
+  }
+  diskProblem = '';
+  const conf = [], merged = merge3(baseDoc, doc, theirs, '', conf);
+  const changed = diffPaths(baseDoc, theirs, '', []);
+  const clashes = p => conf.some(c => p === c.path || p.startsWith(c.path + '.'));
+  const focus = captureFocus();
+  if (!deepEqual(merged, doc)) beginChange(null);          // one undo step takes the disk change back out
+  for (const p of changed) if (!clashes(p) && !fresh.has(p)) fresh.set(p, clone(getPathSafe(baseDoc, p)));
+  doc = merged; baseDoc = theirs; diskText = text; loadNotes = notes;
+  hadImageKey = hadImageKey || imageHolders(theirs).some(h => 'Image' in h);
+  cleanText = notes.length ? null : serialize(theirs);
+  conflicts = [...conflicts.filter(c => !conf.some(n => n.path === c.path)), ...conf];
+  if (typeof tab === 'number' && !doc.Rounds[tab]) tab = doc.Rounds.length ? 0 : 'final';
+  render(); restoreFocus(focus); probeAll();
+  if (!$('#preview').hidden) drawPreview();
+  const n = changed.length;
+  toast(`game.json changed on disk: ${n} change${n === 1 ? '' : 's'} loaded` + (conf.length ? `, ${conf.length} clashing with your edits (yours kept).` : '.'));
+  return true;
+}
+async function checkDisk() {
+  if (!dirHandle || !doc || checking || saving) return;
+  checking = true;
+  try {
+    const f = await (await dirHandle.getFileHandle(GAME_FILE)).getFile();
+    if (diskStamp && f.lastModified === diskStamp.m && f.size === diskStamp.s) return;
+    const text = await f.text();
+    diskStamp = { m: f.lastModified, s: f.size };
+    if (text === diskText) { if (diskProblem) { diskProblem = ''; render(); } return; }
+    applyDisk(text);
+  } catch { /* missing while being rewritten, or no permission yet: next tick */ }
+  finally { checking = false; }
+}
+setInterval(checkDisk, 1000);
+window.addEventListener('focus', checkDisk);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDisk(); });
+
+/* ---------- preview ---------- */
+function openPreview() {
+  if (!doc) return;
+  pvList = [];
+  doc.Rounds.forEach((r, ri) => r.Categories.forEach((cat, c) => cat.Clues.forEach((cl, k) => pvList.push({ ri, c, k }))));
+  pvList.push({ final: true });
+  pvIndex = tab === 'final' ? pvList.length - 1 : typeof tab === 'number' ? Math.max(0, pvList.findIndex(x => x.ri === tab && x.c === sel.c && x.k === sel.k)) : 0;
+  pvAnswer = false;
+  $('#preview').hidden = false;
+  drawPreview();
+}
+function drawPreview() {
+  const it = pvList[pvIndex];
+  let bar, cat, clue, ans, img;
+  if (it.final) { const f = doc.Final; bar = 'Final Jeopardy'; cat = f.Category; clue = f.Clue; ans = f.Answer; img = f.Image; }
+  else { const r = doc.Rounds[it.ri], ct = r.Categories[it.c], cl = ct.Clues[it.k]; bar = `${r.Name} · $${cl.Value}`; cat = ct.Name; clue = cl.Clue; ans = cl.Answer; img = cl.Image; }
+  const m = img && media.get(img);
+  $('#pv-bar').textContent = bar;
+  $('#pv-cat').textContent = cat;
+  $('#pv-clue').innerHTML = `${m && m.url && !m.bad ? `<img src="${m.url}" alt="">` : ''}<div>${esc(clue)}</div>`;
+  $('#pv-ans').textContent = pvAnswer ? ans : '';
+  $('#pv-pos').textContent = `${pvIndex + 1} / ${pvList.length}`;
+  requestAnimationFrame(() => { const el = $('#pv-clue'); $('#pv-fit').textContent = el.scrollHeight > el.clientHeight + 1 ? 'This clue overflows the clue box.' : ''; });
+}
+function closePreview() {
+  $('#preview').hidden = true;
+  const it = pvList[pvIndex];
+  if (it.final) tab = 'final'; else { tab = it.ri; sel = { c: it.c, k: it.k }; }
+  render();
+}
+
+/* ---------- small things ---------- */
+function toast(msg, isError = false) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.toggle('error', isError); t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 8000 : 4000);
+}
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('jeopardy-editor', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function kvSet(k, v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function kvGet(k) { const db = await idb(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.id === 'preview') { closePreview(); return; }
+  const tb = t.closest('[data-tab]');
+  if (tb) { const v = tb.dataset.tab; tab = /^\d+$/.test(v) ? +v : v; render(); return; }
+  const tile = t.closest('.tile');
+  if (tile) { selectTile(+tile.dataset.c, +tile.dataset.k, true); return; }
+  const pb = t.closest('[data-prob]');
+  if (pb) { goTo(probCache[+pb.dataset.prob].go); return; }
+  const a = t.closest('[data-act]');
+  if (!a) return;
+  switch (a.dataset.act) {
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'preview': openPreview(); break;
+    case 'save': save(); break;
+    case 'open': FS ? pickFolder() : $('#jsonPicker').click(); break;
+    case 'open-folder': pickFolder(); break;
+    case 'reopen': reopen(); break;
+    case 'open-json': $('#jsonPicker').click(); break;
+    case 'add-player': beginChange(null); doc.Players.push(`Team ${doc.Players.length + 1}`); render(); break;
+    case 'del-player': beginChange(null); doc.Players.splice(+a.dataset.i, 1); render(); break;
+    case 'pick-image': $('#imagePicker').dataset.target = a.dataset.target; $('#imagePicker').click(); break;
+    case 'accept-all': fresh.clear(); render(); break;
+    case 'revert-all': revertFresh(() => true); break;
+    case 'accept-scope': for (const p of [...fresh.keys()]) if (inScope(a.dataset.scope, p)) fresh.delete(p); render(); break;
+    case 'revert-scope': revertFresh(p => inScope(a.dataset.scope, p)); break;
+    case 'revert-one': revertFresh(p => p === a.dataset.p); break;
+    case 'use-disk': beginChange(null); conflicts.forEach(c => setOrDelete(doc, c.path, c.theirs)); conflicts = []; render(); break;
+    case 'keep-mine': conflicts = []; render(); break;
+    case 'remove-image': beginChange(null); getPath(doc, a.dataset.target).Image = ''; render(); toast('Image removed from the clue. The file stays in media\\.'); break;
+  }
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!doc || !el.dataset || !el.dataset.path) return;
+  let v;
+  if (el.type === 'checkbox') v = el.checked;
+  else if (el.dataset.type === 'int') { v = parseInt(el.value, 10); if (!Number.isFinite(v)) return; }
+  else v = fixText(el);
+  beginChange(el.dataset.path);
+  setPath(doc, el.dataset.path, v);
+  refreshLight();
+});
+$('#jsonPicker').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f || !confirmDiscard()) return;
+  const text = await f.text();
+  const prev = dirHandle;
+  dirHandle = null; openedName = f.name;
+  if (!loadText(text)) dirHandle = prev;
+  clearMedia();
+});
+$('#imagePicker').addEventListener('change', e => {
+  const f = e.target.files[0], target = e.target.dataset.target;
+  e.target.value = '';
+  attachImage(f, target);
+});
+document.addEventListener('keydown', e => {
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && k.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+  if (!$('#preview').hidden) {
+    if (k === 'Escape') closePreview();
+    else if (k === 'ArrowRight') { pvIndex = Math.min(pvList.length - 1, pvIndex + 1); pvAnswer = false; drawPreview(); }
+    else if (k === 'ArrowLeft') { pvIndex = Math.max(0, pvIndex - 1); pvAnswer = false; drawPreview(); }
+    else if (k.toLowerCase() === 'a' || k === ' ') { e.preventDefault(); pvAnswer = !pvAnswer; drawPreview(); }
+    return;
+  }
+  const t = e.target, inField = t.matches('input,textarea');
+  if (ctrl && !inField && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (ctrl && !inField && k.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (t.dataset && t.dataset.oneline && k === 'Enter') { e.preventDefault(); return; }
+  if (t.classList.contains('tile')) {
+    const c = +t.dataset.c, r = +t.dataset.k;
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (mv) {
+      e.preventDefault();
+      const nc = Math.min(COLS - 1, Math.max(0, c + mv[0])), nk = Math.min(ROWS - 1, Math.max(0, r + mv[1]));
+      selectTile(nc, nk, false);
+      $(`.tile[data-c="${nc}"][data-k="${nk}"]`).focus();
+    } else if (k === 'Enter' || k === ' ') { e.preventDefault(); selectTile(c, r, true); }
+  }
+});
+
+/* drag and drop: tiles swap, categories move, image files attach */
+const clearDropMarks = () => $$('.dropok').forEach(el => el.classList.remove('dropok'));
+function dropTarget(e) {
+  const t = e.target.closest ? e.target : e.target.parentElement;
+  if (!t) return null;
+  if (drag && drag.kind === 'tile') return t.closest('.tile');
+  if (drag && drag.kind === 'col') return t.closest('.head');
+  if (!drag && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) return t.closest('.tile,[data-drop-image]');
+  return null;
+}
+document.addEventListener('dragstart', e => {
+  const t = e.target;
+  if (!t.classList) return;
+  if (t.classList.contains('tile')) {
+    drag = { kind: 'tile', c: +t.dataset.c, k: +t.dataset.k };
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'tile');
+    t.classList.add('dragging');
+  } else if (t.classList.contains('grip')) {
+    drag = { kind: 'col', c: +t.dataset.col };
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'category');
+    e.dataTransfer.setDragImage(t.closest('.head'), 20, 20);
+  }
+});
+document.addEventListener('dragover', e => {
+  e.preventDefault();                     // also stops a dropped file from replacing the page
+  const el = dropTarget(e);
+  clearDropMarks();
+  if (el) { el.classList.add('dropok'); e.dataTransfer.dropEffect = drag ? 'move' : 'copy'; }
+  else e.dataTransfer.dropEffect = 'none';
+});
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  const el = dropTarget(e);
+  clearDropMarks();
+  if (el && doc) {
+    if (drag && drag.kind === 'tile') {
+      const c = +el.dataset.c, k = +el.dataset.k;
+      if (c !== drag.c || k !== drag.k) { swapTiles(tab, drag.c, drag.k, c, k); sel = { c, k }; render(); }
+    } else if (drag && drag.kind === 'col') {
+      const to = +el.dataset.col;
+      if (to !== drag.c) { moveCategory(tab, drag.c, to); sel = { c: to, k: sel.k }; render(); }
+    } else if (!drag) {
+      const path = el.dataset.dropImage || cluePath(tab, +el.dataset.c, +el.dataset.k);
+      attachImage(e.dataTransfer.files[0], path);
+    }
+  }
+  drag = null;
+});
+document.addEventListener('dragend', () => { drag = null; clearDropMarks(); $$('.dragging').forEach(el => el.classList.remove('dragging')); });
+window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# LabVIEW per-machine files (regenerated when the project is opened)
+*.aliases
+*.lvlps
+.*.UserState/
+
+# LabVIEW compiled-object and build output
+*.lvbitx
+builds/
+Builds/
+
+# Local test runs, fixtures and AI build-session files
+Tests/
+build-contract*.json
+
+# Editor backups (Jeopardy Editor writes one per day on save)
+game.backup-*.json
+
+# OS / editor clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vs/
+.vscode/

@@ -1,0 +1,68 @@
+﻿<?xml version='1.0' encoding='UTF-8'?>
+<Project Type="Project" LVVersion="26008000">
+	<Item Name="My Computer" Type="My Computer">
+		<Property Name="specify.custom.address" Type="Bool">false</Property>
+		<Item Name="Handlers" Type="Folder">
+			<Item Name="Handle Buzz.vi" Type="VI" URL="../UI/Handlers/Handle Buzz.vi"/>
+			<Item Name="Handle Init.vi" Type="VI" URL="../UI/Handlers/Handle Init.vi"/>
+			<Item Name="Handle Judge.vi" Type="VI" URL="../UI/Handlers/Handle Judge.vi"/>
+			<Item Name="Handle Next Round.vi" Type="VI" URL="../UI/Handlers/Handle Next Round.vi"/>
+			<Item Name="Handle No Answer.vi" Type="VI" URL="../UI/Handlers/Handle No Answer.vi"/>
+			<Item Name="Handle Reveal Answer.vi" Type="VI" URL="../UI/Handlers/Handle Reveal Answer.vi"/>
+			<Item Name="Handle Score Final.vi" Type="VI" URL="../UI/Handlers/Handle Score Final.vi"/>
+			<Item Name="Handle Select Clue.vi" Type="VI" URL="../UI/Handlers/Handle Select Clue.vi"/>
+			<Item Name="Handle Show Final Clue.vi" Type="VI" URL="../UI/Handlers/Handle Show Final Clue.vi"/>
+			<Item Name="Handle Start Daily Double.vi" Type="VI" URL="../UI/Handlers/Handle Start Daily Double.vi"/>
+		</Item>
+		<Item Name="IO" Type="Folder">
+			<Item Name="Reopen Buzzer Task.vi" Type="VI" URL="../IO/Reopen Buzzer Task.vi"/>
+			<Item Name="Buzzer Poller.vi" Type="VI" URL="../IO/Buzzer Poller.vi"/>
+			<Item Name="Detect Presses.vi" Type="VI" URL="../IO/Detect Presses.vi"/>
+			<Item Name="List Round Problems.vi" Type="VI" URL="../IO/List Round Problems.vi"/>
+			<Item Name="Load Game File.vi" Type="VI" URL="../IO/Load Game File.vi"/>
+			<Item Name="Open Buzzer Commands.vi" Type="VI" URL="../IO/Open Buzzer Commands.vi"/>
+			<Item Name="Open Buzzer Task.vi" Type="VI" URL="../IO/Open Buzzer Task.vi"/>
+			<Item Name="Read Buttons.vi" Type="VI" URL="../IO/Read Buttons.vi"/>
+			<Item Name="Validate Game Config.vi" Type="VI" URL="../IO/Validate Game Config.vi"/>
+		</Item>
+		<Item Name="Logic" Type="Folder">
+			<Item Name="Advance Round.vi" Type="VI" URL="../Logic/Advance Round.vi"/>
+			<Item Name="Close Clue.vi" Type="VI" URL="../Logic/Close Clue.vi"/>
+			<Item Name="Defer Early Daily Double.vi" Type="VI" URL="../Logic/Defer Early Daily Double.vi"/>
+			<Item Name="Find Daily Double Target.vi" Type="VI" URL="../Logic/Find Daily Double Target.vi"/>
+			<Item Name="Get Board Display.vi" Type="VI" URL="../Logic/Get Board Display.vi"/>
+			<Item Name="Get Round Clue Values.vi" Type="VI" URL="../Logic/Get Round Clue Values.vi"/>
+			<Item Name="Init Game State.vi" Type="VI" URL="../Logic/Init Game State.vi"/>
+			<Item Name="Judge Response.vi" Type="VI" URL="../Logic/Judge Response.vi"/>
+			<Item Name="Register Buzz.vi" Type="VI" URL="../Logic/Register Buzz.vi"/>
+			<Item Name="Score Final.vi" Type="VI" URL="../Logic/Score Final.vi"/>
+			<Item Name="Select Clue.vi" Type="VI" URL="../Logic/Select Clue.vi"/>
+			<Item Name="Set Daily Double Flag.vi" Type="VI" URL="../Logic/Set Daily Double Flag.vi"/>
+			<Item Name="Start Daily Double.vi" Type="VI" URL="../Logic/Start Daily Double.vi"/>
+		</Item>
+		<Item Name="Typedefs" Type="Folder">
+			<Item Name="Game Config.ctl" Type="VI" URL="../Typedefs/Game Config.ctl"/>
+			<Item Name="Game Display.ctl" Type="VI" URL="../Typedefs/Game Display.ctl"/>
+			<Item Name="Game Message.ctl" Type="VI" URL="../Typedefs/Game Message.ctl"/>
+			<Item Name="Game Queue Message.ctl" Type="VI" URL="../Typedefs/Game Queue Message.ctl"/>
+			<Item Name="Game Refs.ctl" Type="VI" URL="../Typedefs/Game Refs.ctl"/>
+			<Item Name="Game State.ctl" Type="VI" URL="../Typedefs/Game State.ctl"/>
+		</Item>
+		<Item Name="UI" Type="Folder">
+			<Item Name="Absorb Error.vi" Type="VI" URL="../UI/Absorb Error.vi"/>
+			<Item Name="End Game.vi" Type="VI" URL="../UI/End Game.vi"/>
+			<Item Name="Refresh Board.vi" Type="VI" URL="../UI/Refresh Board.vi"/>
+			<Item Name="Start Game.vi" Type="VI" URL="../UI/Start Game.vi"/>
+			<Item Name="Sync Buzzer.vi" Type="VI" URL="../UI/Sync Buzzer.vi"/>
+			<Item Name="Tile Index.vi" Type="VI" URL="../UI/Tile Index.vi"/>
+			<Item Name="Update Board.vi" Type="VI" URL="../UI/Update Board.vi"/>
+			<Item Name="Update Category.vi" Type="VI" URL="../UI/Update Category.vi"/>
+			<Item Name="Update Host Controls.vi" Type="VI" URL="../UI/Update Host Controls.vi"/>
+			<Item Name="Update Scoreboard.vi" Type="VI" URL="../UI/Update Scoreboard.vi"/>
+			<Item Name="Update Tile.vi" Type="VI" URL="../UI/Update Tile.vi"/>
+		</Item>
+		<Item Name="Main.vi" Type="VI" URL="../Main.vi"/>
+		<Item Name="Dependencies" Type="Dependencies"/>
+		<Item Name="Build Specifications" Type="Build"/>
+	</Item>
+</Project>

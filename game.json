@@ -1,0 +1,147 @@
+{
+  "Title": "LabVIEW User Group Jeopardy",
+  "DAQ": {
+    "Device": "Dev1",
+    "Lines": "port0/line0:3",
+    "Active Low": false,
+    "Poll ms": 2
+  },
+  "Players": ["Team 1", "Team 2", "Team 3", "Team 4"],
+  "Rounds": [
+    {
+      "Name": "Jeopardy",
+      "Categories": [
+        {
+          "Name": "Acronyms",
+          "Clues": [
+            {"Clue": "DAQ", "Answer": "Data Acquisition", "Value": 200, "Daily Double": false},
+            {"Clue": "PXI", "Answer": "PCI eXtensions for Instrumentation", "Value": 400, "Daily Double": false},
+            {"Clue": "VISA", "Answer": "Virtual Instrument Software Architecture", "Value": 600, "Daily Double": false},
+            {"Clue": "TDMS", "Answer": "Technical Data Management Streaming", "Value": 800, "Daily Double": false},
+            {"Clue": "SCPI", "Answer": "Standard Commands for Programmable Instruments", "Value": 1000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "NI Company Trivia",
+          "Clues": [
+            {"Clue": "Everything's bigger in Texas, including the campus NI calls home in this capital city", "Answer": "Austin", "Value": 200, "Daily Double": false},
+            {"Clue": "Like Prince and Cher before it, in 2020 the company dropped these two words to go by just two letters", "Answer": "National Instruments", "Value": 400, "Daily Double": false},
+            {"Clue": "In 1986 LabVIEW 1.0 thought different: it ran on this computer and nothing else", "Answer": "Apple Macintosh", "Value": 600, "Daily Double": false},
+            {"Clue": "Meet me in St. Louis: in 2023 this company from the Gateway City bought NI for about 8.2 billion dollars", "Answer": "Emerson", "Value": 800, "Daily Double": false},
+            {"Clue": "Dr. T and Jeff Kodosky get the headlines, but this third co-founder was right there with them in 1976", "Answer": "Bill Nowlin", "Value": 1000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Shortcuts",
+          "Clues": [
+            {"Clue": "Ctrl+E", "Answer": "Switch between the front panel and the block diagram", "Value": 200, "Daily Double": false},
+            {"Clue": "Ctrl+B", "Answer": "Remove broken wires", "Value": 400, "Daily Double": false},
+            {"Clue": "Ctrl+U", "Answer": "Clean Up Diagram", "Value": 600, "Daily Double": false},
+            {"Clue": "Ctrl+L", "Answer": "Show the Error List", "Value": 800, "Daily Double": false},
+            {"Clue": "Ctrl+Shift+E", "Answer": "Show the current VI in the Project Explorer", "Value": 1000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Smarter Than a 12th Grader?",
+          "Clues": [
+            {"Clue": "Every biology teacher and every meme agrees: it is the powerhouse of the cell", "Answer": "Mitochondria", "Value": 200, "Daily Double": false},
+            {"Clue": "Olympians, pirates and rappers all chase this element, whose symbol is Au", "Answer": "Gold", "Value": 400, "Daily Double": false},
+            {"Clue": "He needed only three laws to explain motion, from a falling apple to a rocket launch", "Answer": "Isaac Newton", "Value": 600, "Daily Double": false},
+            {"Clue": "Signed in Philadelphia in 1787, this document opens with the words We the People", "Answer": "The U.S. Constitution", "Value": 800, "Daily Double": true},
+            {"Clue": "6.022 x 10^23: chemists count the particles in one mole with this Italian's number", "Answer": "Avogadro", "Value": 1000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Programming & Theory",
+          "Clues": [
+            {"Clue": "Neither Wisconsin nor Texas, this design pattern moves through its cases one enum at a time", "Answer": "State Machine", "Value": 200, "Daily Double": false},
+            {"Clue": "No relation to a cash drawer, this pair of terminals carries data from one loop iteration to the next", "Answer": "Shift Register", "Value": 400, "Daily Double": false},
+            {"Clue": "The British stand in one for the bus; LabVIEW programmers use one to pass data between loops, first in, first out", "Answer": "Queue", "Value": 600, "Daily Double": false},
+            {"Clue": "It sounds like a day at the track, but it is two pieces of code fighting over the same data, and nobody knows who wins", "Answer": "Race Condition", "Value": 800, "Daily Double": false},
+            {"Clue": "Known by three letters, this VI hides its data in an uninitialized shift register, no globe icon required", "Answer": "Functional Global Variable (FGV)", "Value": 1000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "User Groups",
+          "Clues": [
+            {"Clue": "Which User Group is the Greatest in the World?", "Answer": "Madison LabVIEW User Group", "Value": 200, "Daily Double": false},
+            {"Clue": "For a quarter century this Austin conference was the LabVIEW community's summer pilgrimage, until NI Connect took its place", "Answer": "NIWeek", "Value": 400, "Daily Double": false},
+            {"Clue": "This independent online forum of advanced LabVIEW users sounds like a volcano and was famous for its barbecue", "Answer": "LAVA (LabVIEW Advanced Virtual Architects)", "Value": 600, "Daily Double": false},
+            {"Clue": "By the community, for the community: this independent graphical programming conference debuted in Cambridge, England in 2018", "Answer": "GDevCon", "Value": 800, "Daily Double": false},
+            {"Clue": "No plane ticket needed: LabVIEW architects from around the world put on this free online conference that runs around the clock", "Answer": "GLA Summit (Global LabVIEW Architects Summit)", "Value": 1000, "Daily Double": false}
+          ]
+        }
+      ]
+    },
+    {
+      "Name": "Double Jeopardy",
+      "Categories": [
+        {
+          "Name": "LabVIEW Legends",
+          "Clues": [
+            {"Clue": "This NI co-founder dreamed up graphical programming in the 1980s and has been called the Father of LabVIEW ever since", "Answer": "Jeff Kodosky", "Value": 400, "Daily Double": false},
+            {"Clue": "Lights, camera, block diagram: this LabVIEW Champion takes viewers along on his YouTube LabVIEW Adventure", "Answer": "Tom McQuillan", "Value": 800, "Daily Double": false},
+            {"Clue": "The founder of Bloomy, he literally wrote the book on tidy diagrams: The LabVIEW Style Book", "Answer": "Peter Blume", "Value": 1200, "Daily Double": false},
+            {"Clue": "Known on the forums as AristosQueue, this NI R&D veteran brought classes to LabVIEW and co-created Actor Framework", "Answer": "Stephen Loftus-Mercer", "Value": 1600, "Daily Double": true},
+            {"Clue": "He turned up the heat on the community by founding the LAVA forums, then took to the microphone with the VI Shots podcast", "Answer": "Michael Aivaliotis", "Value": 2000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Madison Pop Culture",
+          "Clues": [
+            {"Clue": "Buckingham U. is the formal first name of this sweater-wearing Wisconsin mascot", "Answer": "Bucky Badger", "Value": 400, "Daily Double": false},
+            {"Clue": "Between the third and fourth quarters, Camp Randall shakes when 80,000 fans obey this House of Pain song", "Answer": "Jump Around", "Value": 800, "Daily Double": false},
+            {"Clue": "Two UW students started this satirical newspaper in Madison in 1988; it calls itself America's Finest News Source", "Answer": "The Onion", "Value": 1200, "Daily Double": false},
+            {"Clue": "He proposed Monona Terrace in 1938; it finally opened in 1997, almost four decades after this architect's death", "Answer": "Frank Lloyd Wright", "Value": 1600, "Daily Double": false},
+            {"Clue": "After a 1979 prank covered Bascom Hill with them, this lawn ornament became Madison's official city bird", "Answer": "The plastic pink flamingo", "Value": 2000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Take a Measurement",
+          "Clues": [
+            {"Clue": "Two different metals walk into a junction... and out comes this temperature sensor, sold in types J, K and T", "Answer": "Thermocouple", "Value": 400, "Daily Double": false},
+            {"Clue": "Like megapixels on a phone camera, this ADC spec, counted in bits, sets the smallest change you can see", "Answer": "Resolution", "Value": 800, "Daily Double": false},
+            {"Clue": "When two grounds disagree like in-laws at Thanksgiving, current flows between them and creates this hum-inducing problem", "Answer": "Ground Loop", "Value": 1200, "Daily Double": false},
+            {"Clue": "Sample too slowly and your signal goes undercover as a lower frequency, like wagon wheels spinning backwards in an old Western", "Answer": "Aliasing", "Value": 1600, "Daily Double": false},
+            {"Clue": "Four resistors in a diamond, named for a man who did not invent it: this circuit is how your strain gauge gets read", "Answer": "Wheatstone Bridge", "Value": 2000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Embedded Systems 101",
+          "Clues": [
+            {"Clue": "Like a doorbell for your processor, this signal makes the CPU drop everything and run a handler", "Answer": "Interrupt", "Value": 400, "Daily Double": false},
+            {"Clue": "Clock, MOSI, MISO and chip select: this four-wire serial bus is the speedy cousin of I2C", "Answer": "SPI (Serial Peripheral Interface)", "Value": 800, "Daily Double": false},
+            {"Clue": "It is not about being fast, it is about being on time, every time: this kind of OS goes by four letters", "Answer": "RTOS (Real-Time Operating System)", "Value": 1200, "Daily Double": false},
+            {"Clue": "The opening act for your firmware: this small program wakes up first and loads the main application", "Answer": "Bootloader", "Value": 1600, "Daily Double": false},
+            {"Clue": "A mechanical switch never closes just once. This technique filters the chatter so one buzzer press counts as one press", "Answer": "Debouncing", "Value": 2000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "Electrical Engineering",
+          "Clues": [
+            {"Clue": "It charges up, holds on and lets go: this component stores energy in an electric field and is measured in farads", "Answer": "Capacitor", "Value": 400, "Daily Double": false},
+            {"Clue": "A one-way street for current, this two-terminal semiconductor conducts in only one direction", "Answer": "Diode", "Value": 800, "Daily Double": false},
+            {"Clue": "Volts times amps gives you this quantity, whose unit is named for a Scottish steam engine pioneer", "Answer": "Power (watts)", "Value": 1200, "Daily Double": false},
+            {"Clue": "Thevenin's alter ego: this theorem reduces a linear circuit to one current source in parallel with one resistor", "Answer": "Norton's Theorem", "Value": 1600, "Daily Double": false},
+            {"Clue": "As frequency climbs, AC current crowds toward the outside of a conductor thanks to this dermatological-sounding effect", "Answer": "Skin Effect", "Value": 2000, "Daily Double": false}
+          ]
+        },
+        {
+          "Name": "The Office",
+          "Clues": [
+            {"Clue": "Bears, Battlestar Galactica and this root vegetable, the cash crop of Schrute Farms", "Answer": "Beets", "Value": 400, "Daily Double": false},
+            {"Clue": "Michael's favorite four-word comeback, appropriate in no workplace ever", "Answer": "That's what she said", "Value": 800, "Daily Double": false},
+            {"Clue": "In the very first episode, Jim suspends Dwight's stapler in this wobbly dessert", "Answer": "Jell-O", "Value": 1200, "Daily Double": true},
+            {"Clue": "Michael burns his foot on this appliance, which he keeps beside his bed so he can wake up to the smell of bacon", "Answer": "George Foreman Grill", "Value": 1600, "Daily Double": false},
+            {"Clue": "Years in the making, this action film stars Michael as Agent Michael Scarn", "Answer": "Threat Level Midnight", "Value": 2000, "Daily Double": false}
+          ]
+        }
+      ]
+    }
+  ],
+  "Final": {
+    "Category": "NI Firsts",
+    "Clue": "Nine years before LabVIEW, NI's first product was an interface board for this instrument bus, still found on the back of benchtop instruments today.",
+    "Answer": "GPIB (IEEE-488)"
+  }
+}
