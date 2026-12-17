@@ -1,10 +1,11 @@
-# labview-jeopardy
+# This is Jeopardy! LabVIEW Edition!
 
-Jeopardy! LabVIEW Edition: a complete quiz game built in LabVIEW, with real hardware buzzers read
-through NI-DAQmx. Built for the Madison LabVIEW User Group (LVUG) as an exercise in AI-assisted
-LabVIEW development with the Zühlke `labview-mcp` tooling.
+A complete Jeopardy game experience built in LabVIEW, with real hardware buzzers read through NI-DAQmx.
 
-*A fan project: not affiliated with or endorsed by the owners of the Jeopardy! television show.*
+Built for the Madison LabVIEW User Group (LVUG) as an exercise in AI-assisted LabVIEW development
+with the Zühlke `labview-mcp` tooling.
+
+*Not affiliated with or endorsed by the owners of the Jeopardy! television show.*
 
 ## What it does
 
