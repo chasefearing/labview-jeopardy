@@ -1,3 +1,5 @@
+![LabVIEW Jeopardy](labview-jeopardy.png)
+
 # This is Jeopardy! LabVIEW Edition!
 
 A complete Jeopardy game experience built in LabVIEW, with real hardware buzzers read through NI-DAQmx.
