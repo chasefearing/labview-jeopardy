@@ -84,24 +84,24 @@
 				<Property Name="App_INI_GUID" Type="Str">{B5EB5A6A-29C0-4F1F-BCA1-8F24E6E4A9C1}</Property>
 				<Property Name="App_serverConfig.httpPort" Type="Int">8002</Property>
 				<Property Name="App_serverType" Type="Int">0</Property>
-				<Property Name="Bld_autoIncrement" Type="Bool">true</Property>
 				<Property Name="Bld_buildCacheID" Type="Str">{868F328E-1557-4195-97AA-ED9EA32F14C7}</Property>
 				<Property Name="Bld_buildSpecName" Type="Str">LabVIEWJeopardy</Property>
 				<Property Name="Bld_excludeLibraryItems" Type="Bool">true</Property>
 				<Property Name="Bld_excludePolymorphicVIs" Type="Bool">true</Property>
 				<Property Name="Bld_excludeTypedefs" Type="Bool">true</Property>
-				<Property Name="Bld_localDestDir" Type="Path">../.builds</Property>
+				<Property Name="Bld_localDestDir" Type="Path">../.builds/[VersionNumber]</Property>
 				<Property Name="Bld_localDestDirType" Type="Str">relativeToProject</Property>
 				<Property Name="Bld_modifyLibraryFile" Type="Bool">true</Property>
 				<Property Name="Bld_previewCacheID" Type="Str">{57489B50-B691-4F03-877C-BB0EBC934878}</Property>
-				<Property Name="Bld_version.major" Type="Int">1</Property>
+				<Property Name="Bld_version.major" Type="Int">26</Property>
+				<Property Name="Bld_version.minor" Type="Int">1</Property>
 				<Property Name="Destination[0].destName" Type="Str">LabVIEWJeopardy.exe</Property>
-				<Property Name="Destination[0].path" Type="Path">../.builds/LabVIEWJeopardy.exe</Property>
+				<Property Name="Destination[0].path" Type="Path">../.builds/[VersionNumber]/LabVIEWJeopardy.exe</Property>
 				<Property Name="Destination[0].path.type" Type="Str">relativeToProject</Property>
 				<Property Name="Destination[0].preserveHierarchy" Type="Bool">true</Property>
 				<Property Name="Destination[0].type" Type="Str">App</Property>
 				<Property Name="Destination[1].destName" Type="Str">Support Directory</Property>
-				<Property Name="Destination[1].path" Type="Path">../.builds/data</Property>
+				<Property Name="Destination[1].path" Type="Path">../.builds/[VersionNumber]</Property>
 				<Property Name="Destination[1].path.type" Type="Str">relativeToProject</Property>
 				<Property Name="DestinationCount" Type="Int">2</Property>
 				<Property Name="Source[0].itemID" Type="Str">{40D6ED4D-47F7-4AD7-A48C-34B7DC948B44}</Property>
@@ -110,11 +110,17 @@
 				<Property Name="Source[1].itemID" Type="Ref">/My Computer/Main.vi</Property>
 				<Property Name="Source[1].sourceInclusion" Type="Str">TopLevel</Property>
 				<Property Name="Source[1].type" Type="Str">VI</Property>
-				<Property Name="SourceCount" Type="Int">2</Property>
-				<Property Name="TgtF_companyName" Type="Str">National Instruments Corporation</Property>
+				<Property Name="Source[2].Container.applyDestination" Type="Bool">true</Property>
+				<Property Name="Source[2].Container.applyInclusion" Type="Bool">true</Property>
+				<Property Name="Source[2].Container.depDestIndex" Type="Int">0</Property>
+				<Property Name="Source[2].destinationIndex" Type="Int">1</Property>
+				<Property Name="Source[2].itemID" Type="Ref">/My Computer/AppData</Property>
+				<Property Name="Source[2].sourceInclusion" Type="Str">Include</Property>
+				<Property Name="Source[2].type" Type="Str">Container</Property>
+				<Property Name="SourceCount" Type="Int">3</Property>
+				<Property Name="TgtF_enableDebugging" Type="Bool">true</Property>
 				<Property Name="TgtF_fileDescription" Type="Str">LabVIEWJeopardy</Property>
 				<Property Name="TgtF_internalName" Type="Str">LabVIEWJeopardy</Property>
-				<Property Name="TgtF_legalCopyright" Type="Str">Copyright © 2026 National Instruments Corporation</Property>
 				<Property Name="TgtF_productName" Type="Str">LabVIEWJeopardy</Property>
 				<Property Name="TgtF_targetfileGUID" Type="Str">{938ED7B5-3C94-4C1F-8CE4-70DDCAA96307}</Property>
 				<Property Name="TgtF_targetfileName" Type="Str">LabVIEWJeopardy.exe</Property>
